@@ -19,19 +19,31 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Find script
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem -Recurse -Filter *.py |
+               Where-Object { $_.FullName -notmatch '\\(\.git|\.github|venv)\\' } |
+               Select-String -Pattern 'Wexxyy Tweaker' -List |
+               Select-Object -First 1
+          if (-not $f) { throw "Python-файл не найден в репозитории" }
+          Write-Host "Script: $($f.Path)"
+          "SCRIPT=$($f.Path)" >> $env:GITHUB_ENV
+
       - name: Install dependencies
         run: pip install pyinstaller customtkinter pillow
 
       - name: Generate icon
-        run: python WexxyyTweaker.py --make-icon
+        run: python "$env:SCRIPT" --make-icon
 
       - name: Build exe
-        run: >
-          pyinstaller --noconfirm --clean --onefile --windowed --noupx
-          --uac-admin --name WexxyyTweaker
-          --icon W.ico --add-data "W.ico;."
-          --collect-all customtkinter
-          WexxyyTweaker.py
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --noupx `
+            --uac-admin --name WexxyyTweaker `
+            --icon W.ico --add-data "W.ico;." `
+            --collect-all customtkinter `
+            "$env:SCRIPT"
 
       - uses: actions/upload-artifact@v4
         with:
